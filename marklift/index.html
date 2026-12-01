@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="A private, two-way Markdown and rich text editor.">
+  <title>Marklift — Markdown & rich text, in sync</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #f4f5f0;
+      --surface: #ffffff;
+      --surface-soft: #fafbf8;
+      --ink: #20251f;
+      --muted: #72796f;
+      --faint: #9ba197;
+      --line: #e2e5dc;
+      --line-strong: #d4d9cd;
+      --accent: #346b4d;
+      --accent-dark: #28543d;
+      --accent-soft: #eaf1eb;
+      --focus: #76a487;
+      --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      --sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { min-width: 320px; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--page);
+      color: var(--ink);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+    button, select, textarea { font: inherit; }
+    button, select { -webkit-tap-highlight-color: transparent; }
+    button { color: inherit; }
+    button:focus-visible, select:focus-visible, textarea:focus-visible,
+    [contenteditable]:focus-visible, a:focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--focus) 45%, transparent);
+      outline-offset: 2px;
+    }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+    .icon { width: 18px; height: 18px; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+    .app-header {
+      max-width: 1540px;
+      margin: 0 auto;
+      padding: 18px 34px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .brand-mark {
+      width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+      background: var(--accent); color: #fff; box-shadow: 0 3px 8px #244c3520;
+    }
+    .brand-mark .icon { width: 22px; height: 22px; stroke-width: 1.7; }
+    .guide-button {
+      border: 1px solid var(--line-strong); background: #ffffff80; border-radius: 9px;
+      min-height: 40px; padding: 0 13px; display: inline-flex; align-items: center; gap: 8px;
+      font-size: 13px; font-weight: 600; cursor: pointer; transition: background .18s, border-color .18s;
+    }
+    .guide-button:hover { background: var(--surface); border-color: #bdc6b8; }
+    .guide-button kbd { font: 11px var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 2px 5px; margin-left: 4px; }
+
+    main { max-width: 1540px; margin: 0 auto; padding: 0 34px 24px; }
+    .mobile-tabs { display: none; }
+    .workspace {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      min-height: 510px; height: clamp(510px, calc(100dvh - 120px), 900px);
+      background: var(--surface); border: 1px solid var(--line-strong); border-radius: 15px;
+      box-shadow: 0 8px 30px #2c372408, 0 1px 2px #2c372405; overflow: hidden;
+    }
+    .panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--surface); }
+    .panel + .panel { border-left: 1px solid var(--line); }
+    .panel-source { background: var(--surface-soft); }
+    .panel-header {
+      height: 57px; flex: 0 0 57px; padding: 0 17px 0 21px; display: flex; align-items: center;
+      justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line);
+    }
+    .panel-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .panel-title .icon { width: 16px; height: 16px; color: var(--muted); }
+    .panel-title h2 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: -.1px; }
+    .live-badge { display: inline-flex; align-items: center; gap: 5px; margin-left: 3px; color: var(--accent); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .7px; }
+    .live-badge::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #5a936d; box-shadow: 0 0 0 3px #5a936d14; }
+    .copy-button {
+      border: 0; background: transparent; min-height: 32px; padding: 0 8px; border-radius: 7px;
+      display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .copy-button:hover { background: #eef0e9; color: var(--ink); }
+    .copy-button.copied { color: var(--accent); background: var(--accent-soft); }
+    .copy-button .icon { width: 14px; height: 14px; }
+    .source-meta { height: 48px; flex: 0 0 48px; border-bottom: 1px solid var(--line); }
+    .toolbar {
+      min-height: 48px; flex: 0 0 48px; display: flex; align-items: center; gap: 3px; padding: 6px 12px;
+      border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: thin; background: #fff;
+    }
+    .toolbar-group { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+    .toolbar-divider { width: 1px; height: 20px; flex: 0 0 1px; background: var(--line); margin: 0 5px; }
+    .tool-button {
+      width: 31px; height: 32px; flex: 0 0 31px; padding: 0; border: 0; border-radius: 6px; background: transparent;
+      display: grid; place-items: center; color: #656d62; cursor: pointer; position: relative;
+    }
+    .tool-button:hover { background: #f0f2ec; color: var(--ink); }
+    .tool-button.is-active { background: var(--accent-soft); color: var(--accent-dark); }
+    .tool-button .icon { width: 16px; height: 16px; }
+    .text-tool { font-family: var(--sans); font-size: 15px; font-weight: 700; line-height: 1; }
+    .italic-tool { font-family: Georgia, serif; font-style: italic; font-weight: 600; font-size: 17px; }
+    .strike-tool { text-decoration: line-through; font-size: 14px; }
+    .code-tool { font: 11px var(--mono); font-weight: 500; }
+    .block-select {
+      flex: 0 0 auto; max-width: 105px; height: 32px; padding: 0 24px 0 8px; border: 0; border-radius: 6px;
+      background-color: transparent; color: #656d62; font-size: 11px; font-weight: 500; cursor: pointer;
+    }
+    .block-select:hover { background-color: #f0f2ec; }
+    #markdown-input, #rich-editor {
+      flex: 1; min-height: 0; width: 100%; overflow: auto; border: 0; border-radius: 0;
+      padding: 25px 27px; background: transparent; color: var(--ink); font-size: 14px; line-height: 1.8;
+    }
+    #markdown-input { display: block; resize: none; font-family: var(--mono); font-size: 13px; line-height: 1.85; tab-size: 2; }
+    #markdown-input:focus-visible, #rich-editor:focus-visible { outline: 2px solid #8aac953d; outline-offset: -2px; }
+    #rich-editor { font-size: 15px; line-height: 1.72; caret-color: var(--accent); }
+    #rich-editor:empty::before { content: "Start writing…"; color: var(--faint); pointer-events: none; }
+    #rich-editor > :first-child { margin-top: 0; }
+    #rich-editor > :last-child { margin-bottom: 0; }
+    #rich-editor h1, #rich-editor h2, #rich-editor h3, #rich-editor h4, #rich-editor h5, #rich-editor h6 {
+      margin: 1.15em 0 .55em; line-height: 1.25; letter-spacing: -.55px; font-weight: 600;
+    }
+    #rich-editor h1 { font-size: 2em; letter-spacing: -.9px; }
+    #rich-editor h2 { font-size: 1.5em; }
+    #rich-editor h3 { font-size: 1.22em; }
+    #rich-editor h4 { font-size: 1.08em; }
+    #rich-editor h5, #rich-editor h6 { font-size: 1em; }
+    #rich-editor p { margin: 0 0 1em; }
+    #rich-editor strong { font-weight: 700; }
+    #rich-editor a { color: var(--accent); text-decoration: underline; text-decoration-color: #80a08c80; text-underline-offset: 3px; }
+    #rich-editor code { background: #eef1e9; border: 1px solid #e3e7de; border-radius: 4px; padding: .12em .35em; font: .87em var(--mono); color: #40573f; }
+    #rich-editor pre {
+      margin: 1.2em 0; padding: 17px 18px; background: #242b26; color: #e8eee6; border-radius: 9px;
+      overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.75 var(--mono);
+    }
+    #rich-editor pre code { padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+    #rich-editor blockquote { margin: 1.2em 0; padding: 3px 0 3px 17px; border-left: 3px solid #91ae96; color: #5d665b; }
+    #rich-editor blockquote > :last-child { margin-bottom: 0; }
+    #rich-editor ul, #rich-editor ol { margin: .8em 0 1.1em; padding-left: 1.6em; }
+    #rich-editor li { margin: .28em 0; padding-left: .12em; }
+    #rich-editor li > p { margin: 0; }
+    #rich-editor li[data-task] { list-style: none; position: relative; margin-left: -1.35em; display: flex; align-items: baseline; gap: 8px; }
+    #rich-editor li[data-task] > input { flex: 0 0 auto; width: 14px; height: 14px; margin: 0; accent-color: var(--accent); transform: translateY(2px); }
+    #rich-editor li[data-task] > input:checked + p { color: var(--muted); text-decoration: line-through; }
+    #rich-editor img { display: block; max-width: 100%; height: auto; border-radius: 8px; margin: .7em 0; }
+    #rich-editor hr { border: 0; border-top: 1px solid var(--line-strong); margin: 2em 0; }
+    #rich-editor table { width: 100%; border-collapse: collapse; margin: 1.2em 0; font-size: .9em; }
+    #rich-editor th, #rich-editor td { border: 1px solid var(--line-strong); padding: 8px 10px; text-align: left; min-width: 45px; }
+    #rich-editor th { background: #f2f4ee; font-weight: 600; }
+    #rich-editor th[data-align="center"], #rich-editor td[data-align="center"] { text-align: center; }
+    #rich-editor th[data-align="right"], #rich-editor td[data-align="right"] { text-align: right; }
+    .panel-footer {
+      height: 35px; flex: 0 0 35px; display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+      padding: 0 20px; border-top: 1px solid var(--line); color: var(--faint); font-size: 10px;
+    }
+    .panel-footer span:last-child { font-family: var(--mono); }
+    .toast {
+      position: fixed; left: 50%; bottom: 25px; z-index: 20; transform: translate(-50%, 15px);
+      display: flex; align-items: center; gap: 8px; padding: 10px 15px; border-radius: 9px;
+      background: #26392d; color: #fff; box-shadow: 0 8px 30px #18241b30; font-size: 12px;
+      opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .toast .icon { width: 15px; height: 15px; }
+    .cheatsheet {
+      width: min(760px, calc(100vw - 32px)); max-height: min(760px, calc(100dvh - 40px));
+      padding: 0; border: 1px solid var(--line-strong); border-radius: 15px; background: var(--surface); color: var(--ink);
+      box-shadow: 0 24px 90px #15221835;
+    }
+    .cheatsheet::backdrop { background: #1c261e70; backdrop-filter: blur(3px); }
+    .dialog-header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 21px 24px; background: #fffffff2; border-bottom: 1px solid var(--line); }
+    .dialog-header h2 { margin: 0 0 4px; font-size: 20px; letter-spacing: -.5px; }
+    .dialog-header p { margin: 0; font-size: 12px; color: var(--muted); }
+    .dialog-close { width: 34px; height: 34px; display: grid; place-items: center; flex: 0 0 auto; border: 0; border-radius: 8px; background: #f0f2ed; cursor: pointer; color: var(--muted); }
+    .dialog-close:hover { background: #e5e9e0; color: var(--ink); }
+    .guide-content { padding: 22px 24px 25px; }
+    .guide-section + .guide-section { margin-top: 25px; }
+    .guide-section h3 { margin: 0 0 10px; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 1.2px; }
+    .guide-row { display: grid; grid-template-columns: 125px minmax(0, 1fr) minmax(110px, .8fr); gap: 15px; align-items: center; min-height: 43px; padding: 8px 0; border-bottom: 1px solid #edf0e8; font-size: 12px; }
+    .guide-row:last-child { border-bottom: 0; }
+    .guide-row code { font: 11px/1.55 var(--mono); color: #405b46; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .guide-label { font-weight: 500; }
+    .guide-result { color: var(--muted); min-width: 0; }
+    .guide-result blockquote { margin: 0; padding-left: 9px; border-left: 2px solid #9cad9e; }
+    .guide-tip { margin: 22px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--accent-soft); color: #536a58; font-size: 11px; line-height: 1.6; }
+    @media (max-width: 900px) {
+      .workspace { height: clamp(510px, calc(100dvh - 120px), 900px); }
+    }
+    @media (max-width: 700px) {
+      .app-header { padding: 17px 18px 10px; }
+      .brand-mark { width: 33px; height: 33px; border-radius: 9px; }
+      .guide-button { padding: 0 10px; min-height: 37px; }
+      .guide-button kbd { display: none; }
+      main { padding: 0 12px 18px; }
+      .mobile-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 0 0 10px; background: #e6e9e1; border-radius: 10px; }
+      .mobile-tab { min-height: 38px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; }
+      .mobile-tab[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 4px #25312212; }
+      .workspace { display: block; height: calc(100dvh - 152px); min-height: 480px; border-radius: 12px; }
+      .panel { display: none; height: 100%; }
+      .panel.is-active { display: flex; }
+      .panel + .panel { border-left: 0; }
+      .panel-header { padding-left: 17px; }
+      #markdown-input, #rich-editor { padding: 22px 20px; }
+      .guide-row { grid-template-columns: 95px minmax(0, 1fr); gap: 12px; }
+      .guide-result { display: none; }
+      .guide-content, .dialog-header { padding-left: 18px; padding-right: 18px; }
+    }
+    @media (max-width: 420px) {
+      .guide-button .guide-label { font-size: 0; }
+      .guide-button .guide-label::after { content: "Cheatsheet"; font-size: 12px; }
+      .copy-button .copy-label { display: none; }
+      .panel-footer { padding: 0 15px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute;overflow:hidden">
+    <symbol id="i-marklift" viewBox="0 0 24 24"><path d="M5 7h10M11 3l4 4-4 4M19 17H9m4-4-4 4 4 4"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11v16H6.5A2.5 2.5 0 0 0 4 21.5zM20 5.5A2.5 2.5 0 0 0 17.5 3H13v16h4.5a2.5 2.5 0 0 1 2.5 2.5z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 7.8 7.5 9.5 4.3-1.7 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 13h6M9 17h4"/></symbol>
+    <symbol id="i-type" viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16m-4 0h8"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5m8-10 5 5-5 5m-2-13-4 16"/></symbol>
+    <symbol id="i-code-block" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m9 9-3 3 3 3m6-6 3 3-3 3"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r=".8" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r=".8" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-ordered" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M3 5l1.5-1v5M3 11h3l-3 4h3M3 17h2a1 1 0 0 1 0 2h-1 1a1 1 0 0 1 0 2H3"/></symbol>
+    <symbol id="i-task" viewBox="0 0 24 24"><rect x="3" y="4" width="14" height="14" rx="2"/><path d="m7 11 2 2 4-5M13 20h8M17 16v8"/></symbol>
+    <symbol id="i-quote" viewBox="0 0 24 24"><path d="M9 11H4a5 5 0 0 1 5-5v11H4m16-6h-5a5 5 0 0 1 5-5v11h-5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="m10 14 4-4m-6 6-1 1a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0m5 0 1-1a3.5 3.5 0 0 1 5 5l-4 4a3.5 3.5 0 0 1-5 0" transform="translate(-1 0)"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m3 17 5-5 4 4 3-3 6 6"/></symbol>
+    <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M9 4v16M15 4v16"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M3 12h18M5 8v8M19 8v8"/></symbol>
+    <symbol id="i-clear" viewBox="0 0 24 24"><path d="m4 17 9-11 7 7-7 7H8zM11 6l7 7M4 21h16"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </svg>
+
+  <header class="app-header">
+    <span class="brand-mark" aria-hidden="true"><svg class="icon"><use href="#i-marklift"/></svg></span>
+    <button class="guide-button" id="open-guide" type="button" aria-haspopup="dialog">
+      <svg class="icon"><use href="#i-book"/></svg><span class="guide-label">Markdown cheatsheet</span><kbd>?</kbd>
+    </button>
+  </header>
+
+  <main>
+    <div class="mobile-tabs" role="tablist" aria-label="Editor panel">
+      <button class="mobile-tab" id="tab-markdown" role="tab" aria-selected="true" aria-controls="panel-markdown" data-panel="markdown">Markdown</button>
+      <button class="mobile-tab" id="tab-rich" role="tab" aria-selected="false" aria-controls="panel-rich" data-panel="rich" tabindex="-1">Formatted text</button>
+    </div>
+
+    <section class="workspace" aria-label="Markdown and rich text converter">
+      <article class="panel panel-source is-active" id="panel-markdown" aria-labelledby="tab-markdown">
+        <header class="panel-header">
+          <div class="panel-title"><svg class="icon"><use href="#i-file"/></svg><h2>Markdown</h2></div>
+          <button class="copy-button" id="copy-markdown" type="button" aria-label="Copy Markdown to clipboard"><svg class="icon"><use href="#i-copy"/></svg><span class="copy-label">Copy</span></button>
+        </header>
+        <div class="source-meta" aria-hidden="true"></div>
+        <textarea id="markdown-input" aria-label="Markdown source" spellcheck="true" placeholder="Type or paste Markdown here…"></textarea>
+        <footer class="panel-footer"><span id="character-count">0 characters</span></footer>
+      </article>
+      <article class="panel" id="panel-rich" aria-labelledby="tab-rich">
+        <header class="panel-header">
+          <div class="panel-title"><svg class="icon"><use href="#i-type"/></svg><h2>Formatted text</h2><span class="live-badge">Live</span></div>
+          <button class="copy-button" id="copy-rich" type="button" aria-label="Copy formatted text to clipboard"><svg class="icon"><use href="#i-copy"/></svg><span class="copy-label">Copy</span></button>
+        </header>
+        <div class="toolbar" id="toolbar" role="toolbar" aria-label="Text formatting controls">
+          <select class="block-select" id="block-style" aria-label="Paragraph style" title="Paragraph style">
+            <option value="p">Paragraph</option><option value="h1">Heading 1</option><option value="h2">Heading 2</option>
+            <option value="h3">Heading 3</option><option value="h4">Heading 4</option><option value="h5">Heading 5</option><option value="h6">Heading 6</option>
+          </select>
+          <span class="toolbar-divider"></span>
+          <div class="toolbar-group">
+            <button class="tool-button" type="button" data-command="bold" aria-label="Bold" aria-pressed="false" title="Bold (Ctrl/⌘ B)"><span class="text-tool">B</span></button>
+            <button class="tool-button" type="button" data-command="italic" aria-label="Italic" aria-pressed="false" title="Italic (Ctrl/⌘ I)"><span class="italic-tool">I</span></button>
+            <button class="tool-button" type="button" data-command="strikeThrough" aria-label="Strikethrough" aria-pressed="false" title="Strikethrough"><span class="strike-tool">S</span></button>
+          </div>
+          <span class="toolbar-divider"></span>
+          <div class="toolbar-group">
+            <button class="tool-button" type="button" data-action="inline-code" aria-label="Inline code" title="Inline code"><span class="code-tool">&lt;/&gt;</span></button>
+            <button class="tool-button" type="button" data-action="code-block" aria-label="Code block" aria-pressed="false" title="Code block"><svg class="icon"><use href="#i-code-block"/></svg></button>
+          </div>
+          <span class="toolbar-divider"></span>
+          <div class="toolbar-group">
+            <button class="tool-button" type="button" data-command="insertUnorderedList" aria-label="Bulleted list" aria-pressed="false" title="Bulleted list"><svg class="icon"><use href="#i-list"/></svg></button>
+            <button class="tool-button" type="button" data-command="insertOrderedList" aria-label="Numbered list" aria-pressed="false" title="Numbered list"><svg class="icon"><use href="#i-ordered"/></svg></button>
+            <button class="tool-button" type="button" data-action="task-list" aria-label="Task list" title="Task list"><svg class="icon"><use href="#i-task"/></svg></button>
+          </div>
+          <span class="toolbar-divider"></span>
+          <div class="toolbar-group">
+            <button class="tool-button" type="button" data-action="quote" aria-label="Blockquote" aria-pressed="false" title="Blockquote"><svg class="icon"><use href="#i-quote"/></svg></button>
+            <button class="tool-button" type="button" data-action="link" aria-label="Insert link" title="Insert link"><svg class="icon"><use href="#i-link"/></svg></button>
+            <button class="tool-button" type="button" data-action="image" aria-label="Insert image" title="Insert image"><svg class="icon"><use href="#i-image"/></svg></button>
+          </div>
+          <span class="toolbar-divider"></span>
+          <div class="toolbar-group">
+            <button class="tool-button" type="button" data-action="table" aria-label="Insert table" title="Insert table"><svg class="icon"><use href="#i-table"/></svg></button>
+            <button class="tool-button" type="button" data-action="divider" aria-label="Horizontal rule" title="Horizontal rule"><svg class="icon"><use href="#i-minus"/></svg></button>
+            <button class="tool-button" type="button" data-action="clear" aria-label="Clear formatting" title="Clear formatting"><svg class="icon"><use href="#i-clear"/></svg></button>
+          </div>
+        </div>
+        <div id="rich-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Formatted rich text" spellcheck="true"></div>
+        <footer class="panel-footer"><span id="word-count">0 words</span></footer>
+      </article>
+    </section>
+  </main>
+  <dialog class="cheatsheet" id="cheatsheet" aria-labelledby="guide-title">
+    <header class="dialog-header">
+      <div><h2 id="guide-title">Markdown cheatsheet</h2><p>A quick reference for CommonMark and GitHub-flavored Markdown.</p></div>
+      <button class="dialog-close" id="close-guide" type="button" aria-label="Close cheatsheet"><svg class="icon"><use href="#i-close"/></svg></button>
+    </header>
+    <div class="guide-content">
+      <section class="guide-section"><h3>Inline formatting</h3>
+        <div class="guide-row"><span class="guide-label">Bold</span><code>**bold text**</code><span class="guide-result"><strong>bold text</strong></span></div>
+        <div class="guide-row"><span class="guide-label">Italic</span><code>*italic text*</code><span class="guide-result"><em>italic text</em></span></div>
+        <div class="guide-row"><span class="guide-label">Strikethrough</span><code>~~crossed out~~</code><span class="guide-result"><s>crossed out</s></span></div>
+        <div class="guide-row"><span class="guide-label">Inline code</span><code>`const hello = true;`</code><span class="guide-result"><code>const hello = true;</code></span></div>
+        <div class="guide-row"><span class="guide-label">Link</span><code>[Visit site](https://example.com)</code><span class="guide-result">Visit site ↗</span></div>
+        <div class="guide-row"><span class="guide-label">Image</span><code>![Alt text](image.jpg)</code><span class="guide-result">An image with alt text</span></div>
+      </section>
+      <section class="guide-section"><h3>Headings & blocks</h3>
+        <div class="guide-row"><span class="guide-label">Headings</span><code># Heading 1
+## Heading 2
+### Heading 3</code><span class="guide-result">Six heading levels</span></div>
+        <div class="guide-row"><span class="guide-label">Blockquote</span><code>> A thoughtful quote</code><span class="guide-result"><blockquote>A thoughtful quote</blockquote></span></div>
+        <div class="guide-row"><span class="guide-label">Code block</span><code>```js
+console.log("Hello");
+```</code><span class="guide-result">Fenced code with a language</span></div>
+        <div class="guide-row"><span class="guide-label">Horizontal rule</span><code>---</code><span class="guide-result">A section divider</span></div>
+        <div class="guide-row"><span class="guide-label">Hard line break</span><code>End a line with two spaces··
+or a trailing backslash \</code><span class="guide-result">Move to the next line</span></div>
+      </section>
+      <section class="guide-section"><h3>Lists & tables</h3>
+        <div class="guide-row"><span class="guide-label">Bulleted list</span><code>- First item
+- Second item</code><span class="guide-result">• First item<br>• Second item</span></div>
+        <div class="guide-row"><span class="guide-label">Numbered list</span><code>1. First item
+2. Second item</code><span class="guide-result">1. First item<br>2. Second item</span></div>
+        <div class="guide-row"><span class="guide-label">Task list</span><code>- [x] Finished task
+- [ ] Next task</code><span class="guide-result">☑ Finished task<br>☐ Next task</span></div>
+        <div class="guide-row"><span class="guide-label">Table</span><code>| Name | Value |
+| :--- | ---: |
+| One  | 100  |</code><span class="guide-result">Columns with optional alignment</span></div>
+      </section>
+      <p class="guide-tip"><strong>Tip:</strong> Nest lists by indenting them with two or more spaces. Escape a formatting character with a backslash, for example <code>\*not italic\*</code>.</p>
+    </div>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"><svg class="icon"><use href="#i-check"/></svg><span id="toast-message"></span></div>
+
+  <script>
+    (() => {
+      "use strict";
+      const markdownInput = document.getElementById("markdown-input");
+      const richEditor = document.getElementById("rich-editor");
+      const toolbar = document.getElementById("toolbar");
+      const blockStyle = document.getElementById("block-style");
+      const characterCount = document.getElementById("character-count");
+      const wordCount = document.getElementById("word-count");
+      const toast = document.getElementById("toast");
+      const toastMessage = document.getElementById("toast-message");
+      let savedRange = null;
+      let toastTimer;
+
+      const starterMarkdown = [
+        "# Write it your way.", "",
+        "Markdown on the left. **Rich text** on the right. However you like to write, everything stays *in sync*.", "",
+        "![Misty green hills at sunrise](https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1200&h=360&q=80)", "",
+        "## Make it yours", "",
+        "- **Emphasize** the important bits",
+        "- [Add helpful links](https://commonmark.org)",
+        "- Use `inline code` for the technical stuff", "",
+        "> Good formatting gives your ideas room to breathe.", "",
+        "1. Type or paste some Markdown",
+        "2. Switch to rich text and keep editing",
+        "3. Copy whichever version you need", "",
+        "---", "", "_A simple home for your words._"
+      ].join("\n");
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+      }
+
+      function safeUrl(value, image = false) {
+        const url = String(value || "").trim();
+        if (!url || /[\u0000-\u001F<>]/.test(url)) return null;
+        if (/^(?:https?:|mailto:|tel:)/i.test(url)) return url;
+        if (image && /^data:image\/(?:png|gif|jpe?g|webp);base64,/i.test(url)) return url;
+        if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) return url;
+        return null;
+      }
+
+      function inlineCode(value) {
+        const runs = String(value).match(/`+/g) || [];
+        const size = Math.max(0, ...runs.map(run => run.length)) + 1;
+        const fence = "`".repeat(size);
+        const pad = /^`|`$|^ | $/.test(value) ? " " : "";
+        return fence + pad + value + pad + fence;
+      }
+      function renderInline(source) {
+        const tokens = [];
+        const token = html => `\uE000${tokens.push(html) - 1}\uE001`;
+        let text = String(source);
+        text = text.replace(/\\([!"#$%&'()*+,\-.\/:;<=>?@[\\\]^_`{|}~])/g,
+          (_, char) => token(escapeHtml(char)));
+        text = text.replace(/(`+)([\s\S]*?)\1(?!`)/g, (_, fence, content) => {
+          if (content.startsWith(" ") && content.endsWith(" ") && content.trim()) content = content.slice(1, -1);
+          return token(`<code>${escapeHtml(content.replace(/\n/g, " "))}</code>`);
+        });
+        const destination = "(<[^>]+>|[^\\s)]+)(?:\\s+(?:\"([^\"]*)\"|'([^']*)'|\\(([^)]*)\\)))?";
+        text = text.replace(new RegExp("!\\[([^\\]]*)\\]\\(\\s*" + destination + "\\s*\\)", "g"),
+          (match, alt, rawUrl, doubleTitle, singleTitle, parenTitle) => {
+            const url = safeUrl(rawUrl.replace(/^<|>$/g, ""), true);
+            if (!url) return escapeHtml(match);
+            const title = doubleTitle || singleTitle || parenTitle;
+            const cleanAlt = alt.replace(/[\\*_`~[\]]/g, "");
+            return token(`<img src="${escapeHtml(url)}" alt="${escapeHtml(cleanAlt)}"${title ? ` title="${escapeHtml(title)}"` : ""}>`);
+          });
+        text = text.replace(new RegExp("\\[([^\\]]+)\\]\\(\\s*" + destination + "\\s*\\)", "g"),
+          (match, label, rawUrl, doubleTitle, singleTitle, parenTitle) => {
+            const url = safeUrl(rawUrl.replace(/^<|>$/g, ""));
+            if (!url) return renderInline(label);
+            const title = doubleTitle || singleTitle || parenTitle;
+            return token(`<a href="${escapeHtml(url)}"${title ? ` title="${escapeHtml(title)}"` : ""}>${renderInline(label)}</a>`);
+          });
+        text = text.replace(/<((?:https?:\/\/|mailto:)[^\s>]+)>/gi, (_, url) => {
+          const clean = safeUrl(url);
+          return clean ? token(`<a href="${escapeHtml(clean)}">${escapeHtml(clean)}</a>`) : escapeHtml(url);
+        });
+        text = text.replace(/<([\w.+-]+@[\w.-]+\.[A-Za-z]{2,})>/g,
+          (_, email) => token(`<a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a>`));
+        let html = escapeHtml(text);
+        html = html.replace(/(\*\*\*|___)(?=\S)([\s\S]*?\S)\1/g, "<strong><em>$2</em></strong>");
+        html = html.replace(/(\*\*|__)(?=\S)([\s\S]*?\S)\1/g, "<strong>$2</strong>");
+        html = html.replace(/~~(?=\S)([\s\S]*?\S)~~/g, "<del>$1</del>");
+        html = html.replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, "$1<em>$2</em>");
+        html = html.replace(/(^|[^\p{L}\p{N}])_([^_\n]+?)_(?![\p{L}\p{N}])/gu, "$1<em>$2</em>");
+        html = html.replace(/(^|[\s(])((?:https?:\/\/)[^\s<]+[^\s<.,;:!?])/g,
+          (_, prefix, url) => prefix + token(`<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`));
+        return html.replace(/\uE000(\d+)\uE001/g, (_, index) => tokens[Number(index)]);
+      }
+
+      function matchList(line) {
+        return String(line).match(/^( *)([-+*]|\d{1,9}[.)])[ \t]+(.*)$/);
+      }
+      function isOrderedMarker(marker) { return /^\d/.test(marker); }
+      function isHorizontalRule(line) {
+        return /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/.test(line);
+      }
+      function tableCells(line) {
+        let value = line.trim();
+        if (value.startsWith("|")) value = value.slice(1);
+        if (value.endsWith("|") && !value.endsWith("\\|")) value = value.slice(0, -1);
+        const cells = [];
+        let cell = "", code = false;
+        for (let i = 0; i < value.length; i++) {
+          const char = value[i];
+          if (char === "`" && value[i - 1] !== "\\") code = !code;
+          if (char === "|" && value[i - 1] !== "\\" && !code) { cells.push(cell.trim()); cell = ""; }
+          else cell += char;
+        }
+        cells.push(cell.trim());
+        return cells;
+      }
+      function tableAlignments(line) {
+        const cells = tableCells(line);
+        if (!cells.length || !cells.every(cell => /^:?-{3,}:?$/.test(cell.replace(/\s/g, "")))) return null;
+        return cells.map(cell => cell.startsWith(":") && cell.endsWith(":") ? "center" : cell.endsWith(":") ? "right" : cell.startsWith(":") ? "left" : "");
+      }
+      function isBlockStart(lines, index) {
+        const line = lines[index];
+        return /^ {0,3}(?:`{3,}|~{3,})/.test(line) || /^ {0,3}#{1,6}[ \t]+/.test(line) ||
+          /^ {0,3}>/.test(line) || isHorizontalRule(line) || !!matchList(line) || /^ {4}/.test(line) ||
+          (index + 1 < lines.length && line.includes("|") && !!tableAlignments(lines[index + 1]));
+      }
+
+      function renderList(lines, start) {
+        const first = matchList(lines[start]);
+        const base = first[1].length;
+        const ordered = isOrderedMarker(first[2]);
+        const items = [];
+        let current = null, index = start;
+        while (index < lines.length) {
+          const line = lines[index], match = matchList(line);
+          if (match && match[1].length === base && isOrderedMarker(match[2]) === ordered) {
+            current = { lines: [match[3]], indent: base + match[2].length + 1 };
+            items.push(current); index++; continue;
+          }
+          if (!current) break;
+          if (!line.trim()) {
+            const next = lines[index + 1], nextMatch = next === undefined ? null : matchList(next);
+            if (next !== undefined && (!next.trim() || next.length - next.trimStart().length > base ||
+              (nextMatch && nextMatch[1].length === base && isOrderedMarker(nextMatch[2]) === ordered))) {
+              current.lines.push(""); index++; continue;
+            }
+            break;
+          }
+          const indentation = line.length - line.trimStart().length;
+          if (indentation > base) {
+            current.lines.push(line.replace(new RegExp(`^ {1,${current.indent}}`), ""));
+            index++; continue;
+          }
+          break;
+        }
+        const body = items.map(item => {
+          const task = !ordered && item.lines[0].match(/^\[([ xX])\][ \t]+(.*)$/);
+          if (task) item.lines[0] = task[2];
+          const checked = task && task[1].toLowerCase() === "x";
+          const checkbox = task ? `<input type="checkbox" aria-label="${checked ? "Completed task" : "Incomplete task"}"${checked ? " checked" : ""}>` : "";
+          return `<li${task ? " data-task" : ""}>${checkbox}${renderBlocks(item.lines)}</li>`;
+        }).join("");
+        const startNumber = ordered && first[2] !== "1." && first[2] !== "1)" ? ` start="${parseInt(first[2], 10)}"` : "";
+        return { html: `<${ordered ? "ol" : "ul"}${startNumber}>${body}</${ordered ? "ol" : "ul"}>`, next: index };
+      }
+      function renderBlocks(lines) {
+        const output = [];
+        let index = 0;
+        while (index < lines.length) {
+          const line = lines[index];
+          if (!line.trim()) { index++; continue; }
+          const fence = line.match(/^ {0,3}(`{3,}|~{3,})[ \t]*(.*)$/);
+          if (fence) {
+            const marker = fence[1][0], size = fence[1].length;
+            const language = fence[2].trim().split(/\s+/)[0];
+            const code = [];
+            index++;
+            while (index < lines.length && !new RegExp(`^ {0,3}${marker}{${size},}[ \\t]*$`).test(lines[index])) code.push(lines[index++]);
+            if (index < lines.length) index++;
+            output.push(`<pre><code${language ? ` class="language-${escapeHtml(language)}"` : ""}>${escapeHtml(code.join("\n"))}\n</code></pre>`);
+            continue;
+          }
+          const heading = line.match(/^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/);
+          if (heading) {
+            output.push(`<h${heading[1].length}>${renderInline(heading[2])}</h${heading[1].length}>`);
+            index++; continue;
+          }
+          if (index + 1 < lines.length && line.trim() && /^ {0,3}(=+|-+)[ \t]*$/.test(lines[index + 1])) {
+            const level = lines[index + 1].trim()[0] === "=" ? 1 : 2;
+            output.push(`<h${level}>${renderInline(line.trim())}</h${level}>`); index += 2; continue;
+          }
+          if (isHorizontalRule(line)) { output.push("<hr>"); index++; continue; }
+          if (/^ {0,3}>/.test(line)) {
+            const quote = [];
+            while (index < lines.length && /^ {0,3}>/.test(lines[index])) quote.push(lines[index++].replace(/^ {0,3}> ?/, ""));
+            output.push(`<blockquote>${renderBlocks(quote)}</blockquote>`); continue;
+          }
+          if (line.includes("|") && index + 1 < lines.length) {
+            const alignments = tableAlignments(lines[index + 1]);
+            if (alignments) {
+              const headers = tableCells(line);
+              const cell = (value, tag, column) => `<${tag}${alignments[column] ? ` data-align="${alignments[column]}"` : ""}>${renderInline(value)}</${tag}>`;
+              let html = `<table><thead><tr>${headers.map((value, i) => cell(value, "th", i)).join("")}</tr></thead><tbody>`;
+              index += 2;
+              while (index < lines.length && lines[index].trim() && lines[index].includes("|")) {
+                const cells = tableCells(lines[index++]);
+                html += `<tr>${headers.map((_, i) => cell(cells[i] || "", "td", i)).join("")}</tr>`;
+              }
+              output.push(html + "</tbody></table>"); continue;
+            }
+          }
+          if (matchList(line)) {
+            const list = renderList(lines, index); output.push(list.html); index = list.next; continue;
+          }
+          if (/^ {4}/.test(line)) {
+            const code = [];
+            while (index < lines.length && (!lines[index].trim() || /^ {4}/.test(lines[index]))) code.push(lines[index++].replace(/^ {4}/, ""));
+            while (code.length && !code[code.length - 1]) code.pop();
+            output.push(`<pre><code>${escapeHtml(code.join("\n"))}\n</code></pre>`); continue;
+          }
+          const paragraph = [line];
+          let next = index + 1;
+          while (next < lines.length && lines[next].trim() && !isBlockStart(lines, next)) paragraph.push(lines[next++]);
+          const content = paragraph.map(part => {
+            const hardBreak = / {2,}$/.test(part) || /\\$/.test(part);
+            const clean = hardBreak ? part.replace(/(?: {2,}|\\)$/, "") : part;
+            return { html: renderInline(clean), hardBreak };
+          });
+          output.push(`<p>${content.map((part, i) => part.html + (part.hardBreak && i < content.length - 1 ? "<br>" : i < content.length - 1 ? " " : "")).join("")}</p>`);
+          index = next;
+        }
+        return output.join("\n");
+      }
+
+      function markdownToHtml(markdown) {
+        return renderBlocks(String(markdown).replace(/\r\n?/g, "\n").split("\n"));
+      }
+      function escapeMarkdownText(value) {
+        return String(value).replace(/\u00a0/g, " ")
+          .replace(/\\/g, "\\\\")
+          .replace(/([`*_[\]])/g, "\\$1")
+          .replace(/</g, "\\<")
+          .replace(/~~/g, "\\~\\~")
+          .replace(/(^|\n)( {0,3})(#{1,6}|>|[-+]|\d+[.)])(?=\s)/g, "$1$2\\$3");
+      }
+      function formatDestination(value) {
+        const url = String(value || "").trim();
+        return /[\s()]/.test(url) ? `<${url.replace(/</g, "%3C").replace(/>/g, "%3E")}>` : url;
+      }
+      function serializeInline(node) {
+        if (node.nodeType === Node.TEXT_NODE) return escapeMarkdownText(node.nodeValue);
+        if (node.nodeType !== Node.ELEMENT_NODE) return "";
+        const tag = node.tagName.toLowerCase();
+        const content = () => Array.from(node.childNodes).map(serializeInline).join("");
+        if (tag === "br") return "  \n";
+        if (tag === "input") return "";
+        if (tag === "strong" || tag === "b") return content() ? `**${content()}**` : "";
+        if (tag === "em" || tag === "i") return content() ? `*${content()}*` : "";
+        if (tag === "del" || tag === "s" || tag === "strike") return content() ? `~~${content()}~~` : "";
+        if (tag === "code") return inlineCode(node.textContent);
+        if (tag === "a") {
+          const url = safeUrl(node.getAttribute("href"));
+          const title = node.getAttribute("title");
+          return url ? `[${content() || url}](${formatDestination(url)}${title ? ` "${title.replace(/"/g, "\\\"")}"` : ""})` : content();
+        }
+        if (tag === "img") {
+          const url = safeUrl(node.getAttribute("src"), true);
+          if (!url) return node.getAttribute("alt") || "";
+          const alt = (node.getAttribute("alt") || "").replace(/[\[\]\n]/g, "");
+          const title = node.getAttribute("title");
+          return `![${alt}](${formatDestination(url)}${title ? ` "${title.replace(/"/g, "\\\"")}"` : ""})`;
+        }
+        return content();
+      }
+      function serializeInlineChildren(node) {
+        return Array.from(node.childNodes).map(serializeInline).join("");
+      }
+
+      function serializeTable(table) {
+        const firstRow = table.tHead && table.tHead.rows[0] || table.querySelector("tr");
+        if (!firstRow) return "";
+        const headerCells = Array.from(firstRow.cells);
+        const cellText = cell => serializeInlineChildren(cell).replace(/\|/g, "\\|").replace(/\n/g, " ").trim();
+        const headers = headerCells.map(cellText);
+        const delimiters = headerCells.map(cell => {
+          const align = cell.dataset.align || cell.style.textAlign;
+          return align === "center" ? ":---:" : align === "right" ? "---:" : align === "left" ? ":---" : "---";
+        });
+        let bodyRows;
+        if (table.tBodies.length) bodyRows = Array.from(table.tBodies).flatMap(body => Array.from(body.rows));
+        else bodyRows = Array.from(table.rows).slice(1);
+        const rows = bodyRows.map(row => `| ${Array.from(row.cells).map(cellText).join(" | ")} |`);
+        return [`| ${headers.join(" | ")} |`, `| ${delimiters.join(" | ")} |`, ...rows].join("\n");
+      }
+
+      function serializeList(list) {
+        const ordered = list.tagName === "OL";
+        const start = ordered ? Number(list.getAttribute("start")) || 1 : 1;
+        return Array.from(list.children).filter(item => item.tagName === "LI").map((item, itemIndex) => {
+          const marker = ordered ? `${start + itemIndex}. ` : "- ";
+          const checkbox = Array.from(item.children).find(child => child.matches('input[type="checkbox"]')) ||
+            item.querySelector(':scope > p > input[type="checkbox"]');
+          const task = item.hasAttribute("data-task") || checkbox;
+          const prefix = marker + (task ? `[${checkbox && checkbox.checked ? "x" : " "}] ` : "");
+          const content = [], nested = [];
+          item.childNodes.forEach(child => {
+            if (child.nodeType === Node.ELEMENT_NODE && /^(UL|OL)$/.test(child.tagName)) { nested.push(serializeList(child)); return; }
+            if (child.nodeType === Node.ELEMENT_NODE && child.matches('input[type="checkbox"]')) return;
+            if (child.nodeType === Node.ELEMENT_NODE && /^(P|DIV)$/.test(child.tagName)) {
+              const value = serializeInlineChildren(child);
+              if (value) content.push(value);
+            } else if (child.nodeType === Node.ELEMENT_NODE && /^(PRE|BLOCKQUOTE|TABLE)$/.test(child.tagName)) {
+              content.push(serializeBlock(child));
+            } else content.push(serializeInline(child));
+          });
+          const value = content.join("\n").trim();
+          const lines = value ? value.split("\n") : [""];
+          let result = prefix + lines[0] + lines.slice(1).map(line => "\n" + " ".repeat(prefix.length) + line).join("");
+          nested.forEach(childList => {
+            result += "\n" + childList.split("\n").map(line => " ".repeat(marker.length) + line).join("\n");
+          });
+          return result;
+        }).join("\n");
+      }
+      function serializeBlock(node) {
+        if (node.nodeType === Node.TEXT_NODE) return escapeMarkdownText(node.nodeValue);
+        if (node.nodeType !== Node.ELEMENT_NODE) return "";
+        const tag = node.tagName.toLowerCase();
+        const heading = tag.match(/^h([1-6])$/);
+        if (heading) return `${"#".repeat(Number(heading[1]))} ${serializeInlineChildren(node).trim()}`;
+        if (tag === "p") return serializeInlineChildren(node).trim();
+        if (tag === "div") {
+          const hasBlocks = Array.from(node.children).some(child => /^(P|DIV|H[1-6]|UL|OL|BLOCKQUOTE|PRE|TABLE|HR)$/.test(child.tagName));
+          return hasBlocks ? serializeBlocks(node) : serializeInlineChildren(node).trim();
+        }
+        if (tag === "ul" || tag === "ol") return serializeList(node);
+        if (tag === "blockquote") {
+          const quote = serializeBlocks(node).trim();
+          return quote.split("\n").map(line => line ? `> ${line}` : ">").join("\n");
+        }
+        if (tag === "pre") {
+          const codeNode = node.querySelector("code");
+          const code = (codeNode || node).textContent.replace(/\n$/, "");
+          const runs = code.match(/`{3,}/g) || [];
+          const fence = "`".repeat(Math.max(3, ...runs.map(run => run.length + 1)));
+          const languageClass = codeNode && Array.from(codeNode.classList).find(name => name.startsWith("language-"));
+          const language = languageClass ? languageClass.slice(9).replace(/[^\w+-]/g, "") : "";
+          return `${fence}${language}\n${code}\n${fence}`;
+        }
+        if (tag === "hr") return "---";
+        if (tag === "table") return serializeTable(node);
+        if (tag === "img") return serializeInline(node);
+        return serializeInlineChildren(node).trim();
+      }
+
+      function serializeBlocks(container) {
+        const blocks = [];
+        let inline = "";
+        const flushInline = () => {
+          if (inline.trim()) blocks.push(inline.trim());
+          inline = "";
+        };
+        container.childNodes.forEach(node => {
+          const isBlock = node.nodeType === Node.ELEMENT_NODE && /^(P|DIV|H[1-6]|UL|OL|BLOCKQUOTE|PRE|TABLE|HR)$/.test(node.tagName);
+          if (isBlock) {
+            flushInline();
+            const value = serializeBlock(node);
+            if (value.trim()) blocks.push(value.trim());
+          } else inline += serializeInline(node);
+        });
+        flushInline();
+        return blocks.join("\n\n");
+      }
+      function richToMarkdown() { return serializeBlocks(richEditor).trim(); }
+
+      function updateCounts() {
+        const length = markdownInput.value.length;
+        const words = richEditor.innerText.trim().split(/\s+/).filter(Boolean).length;
+        characterCount.textContent = `${length.toLocaleString()} ${length === 1 ? "character" : "characters"}`;
+        wordCount.textContent = `${words.toLocaleString()} ${words === 1 ? "word" : "words"}`;
+      }
+      function syncFromMarkdown() {
+        savedRange = null;
+        richEditor.innerHTML = markdownToHtml(markdownInput.value);
+        updateCounts();
+      }
+      function syncFromRich() {
+        markdownInput.value = richToMarkdown();
+        updateCounts();
+      }
+      function showToast(message) {
+        clearTimeout(toastTimer);
+        toastMessage.textContent = message;
+        toast.classList.add("show");
+        toastTimer = setTimeout(() => toast.classList.remove("show"), 2200);
+      }
+      function getSelection() { return window.getSelection(); }
+      function selectionIsInEditor() {
+        const selection = getSelection();
+        return !!selection.rangeCount && (richEditor === selection.anchorNode || richEditor.contains(selection.anchorNode));
+      }
+      function rememberSelection() {
+        if (selectionIsInEditor()) savedRange = getSelection().getRangeAt(0).cloneRange();
+      }
+      function restoreSelection() {
+        richEditor.focus({ preventScroll: true });
+        const selection = getSelection();
+        if (savedRange && (savedRange.commonAncestorContainer === richEditor || richEditor.contains(savedRange.commonAncestorContainer))) {
+          selection.removeAllRanges(); selection.addRange(savedRange);
+        } else {
+          const range = document.createRange();
+          range.selectNodeContents(richEditor); range.collapse(false);
+          selection.removeAllRanges(); selection.addRange(range);
+        }
+        return selection;
+      }
+      function closestFromSelection(selector) {
+        if (!selectionIsInEditor()) return null;
+        let node = getSelection().anchorNode;
+        if (node && node.nodeType === Node.TEXT_NODE) node = node.parentElement;
+        return node && node.closest ? node.closest(selector) : null;
+      }
+      function updateToolbar() {
+        if (!selectionIsInEditor()) return;
+        toolbar.querySelectorAll("[data-command]").forEach(button => {
+          let active = false;
+          try { active = document.queryCommandState(button.dataset.command); } catch (_) { /* Unsupported state query. */ }
+          button.classList.toggle("is-active", active); button.setAttribute("aria-pressed", String(active));
+        });
+        const block = closestFromSelection("h1,h2,h3,h4,h5,h6,pre,blockquote");
+        blockStyle.value = block && /^H[1-6]$/.test(block.tagName) ? block.tagName.toLowerCase() : "p";
+        toolbar.querySelector('[data-action="quote"]').classList.toggle("is-active", !!closestFromSelection("blockquote"));
+        toolbar.querySelector('[data-action="code-block"]').classList.toggle("is-active", !!closestFromSelection("pre"));
+        toolbar.querySelector('[data-action="inline-code"]').classList.toggle("is-active", !!closestFromSelection("code"));
+      }
+      function finishEditing() {
+        syncFromRich(); rememberSelection(); updateToolbar();
+      }
+      function applyAction(action) {
+        const selection = restoreSelection();
+        if (action === "link" || action === "image") {
+          const isImage = action === "image";
+          const entered = window.prompt(isImage ? "Enter an image URL:" : "Enter a link URL:", "https://");
+          if (entered === null) return;
+          const url = safeUrl(entered, isImage);
+          if (!url) { showToast("Please enter a valid, safe URL"); return; }
+          restoreSelection();
+          if (isImage) {
+            const alt = window.prompt("Describe the image (alt text):", "") || "";
+            document.execCommand("insertHTML", false, `<img src="${escapeHtml(url)}" alt="${escapeHtml(alt)}">`);
+          } else if (selection.toString()) document.execCommand("createLink", false, url);
+          else document.execCommand("insertHTML", false, `<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>`);
+        } else if (action === "inline-code") {
+          const existing = closestFromSelection("code");
+          if (existing && !existing.closest("pre")) {
+            const parent = existing.parentNode;
+            while (existing.firstChild) parent.insertBefore(existing.firstChild, existing);
+            parent.removeChild(existing);
+          } else {
+            const range = selection.getRangeAt(0);
+            const code = document.createElement("code");
+            code.textContent = range.toString() || "code";
+            range.deleteContents(); range.insertNode(code);
+            range.selectNodeContents(code); selection.removeAllRanges(); selection.addRange(range);
+          }
+        } else if (action === "code-block" || action === "quote") {
+          const tag = action === "code-block" ? "pre" : "blockquote";
+          document.execCommand("formatBlock", false, closestFromSelection(tag) ? "p" : tag);
+        } else if (action === "task-list") {
+          const item = closestFromSelection("li");
+          if (item) {
+            const existing = item.querySelector(":scope > input[type='checkbox']");
+            if (existing) { existing.remove(); item.removeAttribute("data-task"); }
+            else { item.setAttribute("data-task", ""); item.insertAdjacentHTML("afterbegin", '<input type="checkbox" aria-label="Incomplete task">'); }
+          } else {
+            const text = escapeHtml(selection.toString() || "Task item");
+            document.execCommand("insertHTML", false, `<ul><li data-task><input type="checkbox" aria-label="Incomplete task"><p>${text}</p></li></ul><p><br></p>`);
+          }
+        } else if (action === "table") {
+          document.execCommand("insertHTML", false, '<table><thead><tr><th>Column 1</th><th>Column 2</th><th>Column 3</th></tr></thead><tbody><tr><td><br></td><td><br></td><td><br></td></tr></tbody></table><p><br></p>');
+        } else if (action === "divider") document.execCommand("insertHTML", false, "<hr><p><br></p>");
+        else if (action === "clear") {
+          document.execCommand("removeFormat"); document.execCommand("unlink");
+          if (!closestFromSelection("li") && !closestFromSelection("pre")) document.execCommand("formatBlock", false, "p");
+        }
+        finishEditing();
+      }
+
+      toolbar.addEventListener("mousedown", event => {
+        rememberSelection();
+        if (event.target.closest("button")) event.preventDefault();
+      });
+      toolbar.addEventListener("click", event => {
+        const button = event.target.closest("button");
+        if (!button) return;
+        restoreSelection();
+        if (button.dataset.command) { document.execCommand(button.dataset.command, false); finishEditing(); }
+        else if (button.dataset.action) applyAction(button.dataset.action);
+      });
+      blockStyle.addEventListener("mousedown", rememberSelection);
+      blockStyle.addEventListener("change", () => {
+        restoreSelection(); document.execCommand("formatBlock", false, blockStyle.value); finishEditing();
+      });
+      markdownInput.addEventListener("input", syncFromMarkdown);
+      richEditor.addEventListener("input", syncFromRich);
+      richEditor.addEventListener("change", syncFromRich);
+      richEditor.addEventListener("paste", event => {
+        event.preventDefault(); restoreSelection();
+        document.execCommand("insertText", false, event.clipboardData.getData("text/plain"));
+        finishEditing();
+      });
+      richEditor.addEventListener("drop", event => {
+        event.preventDefault(); restoreSelection();
+        document.execCommand("insertText", false, event.dataTransfer.getData("text/plain"));
+        finishEditing();
+      });
+      document.addEventListener("selectionchange", () => { rememberSelection(); updateToolbar(); });
+      richEditor.addEventListener("keyup", updateToolbar);
+      richEditor.addEventListener("mouseup", updateToolbar);
+      markdownInput.addEventListener("keydown", event => {
+        if (event.key !== "Tab") return;
+        event.preventDefault();
+        const start = markdownInput.selectionStart, end = markdownInput.selectionEnd;
+        markdownInput.setRangeText("  ", start, end, "end");
+        markdownInput.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      richEditor.addEventListener("keydown", event => {
+        if (event.key === "Tab" && closestFromSelection("pre")) {
+          event.preventDefault(); document.execCommand("insertText", false, "  "); finishEditing();
+        }
+      });
+      const tabs = Array.from(document.querySelectorAll(".mobile-tab"));
+      function selectPanel(name, moveFocus = false) {
+        tabs.forEach(tab => {
+          const active = tab.dataset.panel === name;
+          tab.setAttribute("aria-selected", String(active)); tab.tabIndex = active ? 0 : -1;
+        });
+        document.getElementById("panel-markdown").classList.toggle("is-active", name === "markdown");
+        document.getElementById("panel-rich").classList.toggle("is-active", name === "rich");
+        if (moveFocus) (name === "markdown" ? markdownInput : richEditor).focus();
+      }
+      tabs.forEach((tab, index) => {
+        tab.addEventListener("click", () => selectPanel(tab.dataset.panel));
+        tab.addEventListener("keydown", event => {
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+          event.preventDefault();
+          const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (index + 1) % tabs.length;
+          selectPanel(tabs[next].dataset.panel); tabs[next].focus();
+        });
+      });
+
+      function legacyCopy(text, html) {
+        const holder = document.createElement("div");
+        holder.contentEditable = "true"; holder.setAttribute("aria-hidden", "true");
+        holder.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+        holder.innerHTML = html || escapeHtml(text).replace(/\n/g, "<br>");
+        document.body.appendChild(holder);
+        const range = document.createRange(); range.selectNodeContents(holder);
+        const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range);
+        const copyListener = event => {
+          event.preventDefault(); event.clipboardData.setData("text/plain", text);
+          if (html) event.clipboardData.setData("text/html", html);
+        };
+        document.addEventListener("copy", copyListener);
+        let copied = false;
+        try { copied = document.execCommand("copy"); } catch (_) { copied = false; }
+        document.removeEventListener("copy", copyListener); holder.remove(); selection.removeAllRanges();
+        return copied;
+      }
+      function feedback(button, message) {
+        const label = button.querySelector(".copy-label");
+        const use = button.querySelector("use");
+        button.classList.add("copied"); label.textContent = "Copied"; use.setAttribute("href", "#i-check");
+        showToast(message);
+        setTimeout(() => { button.classList.remove("copied"); label.textContent = "Copy"; use.setAttribute("href", "#i-copy"); }, 1800);
+      }
+      document.getElementById("copy-markdown").addEventListener("click", async event => {
+        const button = event.currentTarget, text = markdownInput.value;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(text);
+          else if (!legacyCopy(text)) throw new Error("Copy unavailable");
+          feedback(button, "Markdown copied to clipboard");
+        } catch (_) {
+          if (legacyCopy(text)) feedback(button, "Markdown copied to clipboard");
+          else showToast("Copy failed — select the text and copy manually");
+        }
+      });
+      document.getElementById("copy-rich").addEventListener("click", async event => {
+        const button = event.currentTarget, html = richEditor.innerHTML, text = richEditor.innerText;
+        try {
+          if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem) {
+            const item = new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([text], { type: "text/plain" }) });
+            await navigator.clipboard.write([item]);
+          } else if (!legacyCopy(text, html)) throw new Error("Copy unavailable");
+          feedback(button, "Formatted text copied to clipboard");
+        } catch (_) {
+          if (legacyCopy(text, html)) feedback(button, "Formatted text copied to clipboard");
+          else showToast("Copy failed — select the text and copy manually");
+        }
+      });
+
+      const guide = document.getElementById("cheatsheet");
+      const openGuide = document.getElementById("open-guide");
+      openGuide.addEventListener("click", () => guide.showModal());
+      document.getElementById("close-guide").addEventListener("click", () => guide.close());
+      guide.addEventListener("click", event => { if (event.target === guide) guide.close(); });
+      document.addEventListener("keydown", event => {
+        const target = event.target;
+        const editing = target.matches && target.matches("textarea,input,[contenteditable='true']");
+        if (event.key === "?" && !editing && !event.metaKey && !event.ctrlKey && !event.altKey) {
+          event.preventDefault(); if (!guide.open) guide.showModal();
+        }
+      });
+
+      markdownInput.value = starterMarkdown;
+      syncFromMarkdown();
+    })();
+  </script>
+</body>
+</html>

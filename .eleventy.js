@@ -13,6 +13,7 @@ module.exports = function (eleventyConfig) {
   eleventyConfig.addPassthroughCopy("legacy");
   eleventyConfig.addPassthroughCopy("cv-stylesheet.css");
   eleventyConfig.addPassthroughCopy("js");
+  eleventyConfig.addPassthroughCopy("marklift");
 
   // ── Blog collection ─────────────────────────────────────────────────
   eleventyConfig.addCollection("posts", function (collectionApi) {
