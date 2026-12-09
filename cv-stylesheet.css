@@ -103,16 +103,18 @@ header h1{
 header h1 a, header h1 a:hover, header h1 a:visited{
 	color: var(--text-color);
 }
-header p{
+header nav{
 	order: 3;
 	flex-basis: 100%;
+	margin: 0 0 1em;
+	font-variation-settings: 'wght' 300;
 }
-header p a[aria-current]{
+header nav a[aria-current]{
 	color: var(--text-color);
 }
-/* Header nav separator: a bullet between the links */
-header p a:not(:last-of-type)::after{
-	content: "•";
+/* Header nav separator */
+header nav a:not(:last-of-type)::after{
+	content: "⌇";
 	color: var(--text-color);
 	opacity: 0.5;
 	margin-inline: 0.5em;
