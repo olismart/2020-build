@@ -274,7 +274,7 @@ pre{
 	opacity: 0.7;
 }
 .item ul{
-	padding-left: 0.5em;
+	padding-left: 0.85em;
 }
 
 .item li{
@@ -306,6 +306,7 @@ pre{
 
 .skills .item{
 	margin: 1em 0 0 ;
+	width: 100%;
 }
 
 
@@ -317,10 +318,11 @@ pre{
 	.skills{
 		display: flex;
 		flex-wrap: wrap;
-		gap: 1em;
+		row-gap: 1em;
+		column-gap: 2em;
 	}
 	.skills .item{
-		max-width: 45%;
+		flex: 0 0 calc(50% - 1em);
 	}
 	.theme-toggle{
 		font-size: 0.6em; /* the approved desktop size */
@@ -338,6 +340,12 @@ pre{
 	.portrait{
 		position: relative;
 		left: -60px;
+	}
+}
+
+@media screen and (min-width: 1200px) {
+	.skills .item{
+		flex-basis: calc(33.333333% - 1.333333em);
 	}
 }
 
