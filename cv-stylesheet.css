@@ -115,6 +115,7 @@ header nav a[aria-current]{
 /* Header nav separator */
 header nav a:not(:last-of-type)::after{
 	content: "⌇";
+	display: inline-block;
 	color: var(--text-color);
 	opacity: 0.5;
 	margin-inline: 0.5em;
