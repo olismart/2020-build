@@ -50,4 +50,4 @@ I also need to update the rest of the site. Some of that is just simple content 
 
 I've got a few sideprojects and writing drafts kicking about, so I need to find and sort therough all of those. I've considered adding another section of the site to hold all of the interesting sideprojects... but I'm not sure whether that makes sense yet.
 
-It’s also time for a more serious visual refresh. Adding more content will create new needs that the current design doesn’t really support, but I’m also itching to do a more comprehensive redesign. I always find that aspect of presenting myself hard work, so let’s see how far I push it. At least now I have a blog to document the prosaic as I go!
+It’s also time for a more serious visual refresh. Adding more content will create new needs that the current design doesn’t really support, but I’m also itching to do a more comprehensive redesign. I always find that aspect of presenting myself hard work, so let’s see how far I push it. At least now I have a blog to document the process as I go!

@@ -80,7 +80,7 @@ a:hover{
 p, li{
 	margin-top: 0;
 	color: var(--text-color);
-	font-variation-settings: 'wght' 300;
+	font-variation-settings: 'wght' 200;
 }
 
 header{
@@ -235,6 +235,10 @@ pre{
 	font-family: "Recursive", monospace;
 	font-variation-settings: 'MONO' 1, 'CASL' 0.4;
 	color: var(--text-color);
+}
+
+.blog-post .back-to-blog{
+	margin-top: 2em;
 }
 
 .blog-post .post-date{
